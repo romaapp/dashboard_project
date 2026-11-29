@@ -629,6 +629,25 @@ FROM lp
 ORDER BY lp.locationname;
     """,
 
+	    'Сводный по закрытым тарам': """
+SELECT
+    pr.nameru    AS "Сотрудник",
+    count(*)     AS "Закрытых тар без отборов"
+FROM dbo.tbl_wavetare wt
+JOIN dbo.productionresources pr
+    ON pr.tid = wt.productionresource_id
+LEFT JOIN LATERAL (
+    SELECT count(*) AS positions
+    FROM dbo.hdr_materialpicking p
+    WHERE p.wavetare_id = wt.tid
+) pick ON true
+WHERE wt.finishdate >= CURRENT_DATE
+  AND wt.finishdate <  CURRENT_DATE + 1
+  AND coalesce(pick.positions, 0) = 0
+GROUP BY pr.nameru
+ORDER BY 2 DESC;
+    """,
+
 
 
 
