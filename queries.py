@@ -648,6 +648,109 @@ GROUP BY pr.nameru
 ORDER BY 2 DESC;
     """,
 
+	    'Отгружаемые марки позаказно': """
+WITH base AS (
+    SELECT
+	    hd.purchasenumber,
+        so.barcode,
+        m.nameen,
+        m.nameru,
+        COUNT(s.cis_code) FILTER (
+            WHERE s.cis_level = '0'
+        ) AS cnt_km,
+        w.basequantity,
+        w.barcodeobject_id,
+		hd.shipmentdate
+    FROM storageobjects AS so
+    JOIN warehousesummary AS w
+        ON so.tid = w.storageobject_id
+    AND w.basequantity > 0
+    LEFT JOIN cis.stock s
+        ON so.tid = s.storageobject_id
+    AND (w.barcodeobject_id = s.barcodeobject_id
+    AND w.storageobject_id = s.storageobject_id)
+    -- OR (w.storageobject_id = s.storageobject_id
+    -- AND w.basequantity > 0))
+    JOIN materials AS m
+        ON w.material_id = m.tid
+    AND m.isam = '1'
+	JOIN hdr_delivery AS hd
+	    ON so.deliverytransaction_id = hd.transaction_id
+	WHERE hd.shipmentdate::date BETWEEN (%s)::DATE AND %s::DATE
+    GROUP BY
+		hd.purchasenumber,
+        so.barcode,
+        m.nameen,
+        m.nameru,
+        w.basequantity,
+        w.barcodeobject_id,
+		hd.shipmentdate
+)
+SELECT
+        purchasenumber AS "Номер заявки",
+		shipmentdate::date AS "Дата отгрузки",
+        SUM(cnt_km) AS "Количество КМ",
+        SUM(basequantity) AS "Количество штук"
+FROM base
+GROUP BY purchasenumber, shipmentdate;
+    """,
+
+	    'Отгружаемые марки поартикульно': """
+WITH base AS (
+    SELECT
+	    hd.purchasenumber,
+		l.locationname,
+        so.barcode,
+        m.nameen,
+        m.nameru,
+        COUNT(s.cis_code) FILTER (
+            WHERE s.cis_level = '0'
+        ) AS cnt_km,
+        w.basequantity,
+        w.barcodeobject_id,
+		hd.shipmentdate
+    FROM storageobjects AS so
+    JOIN warehousesummary AS w
+        ON so.tid = w.storageobject_id
+    AND w.basequantity > 0
+    LEFT JOIN cis.stock s
+        ON so.tid = s.storageobject_id
+    AND (w.barcodeobject_id = s.barcodeobject_id
+    AND w.storageobject_id = s.storageobject_id)
+    -- OR (w.storageobject_id = s.storageobject_id
+    -- AND w.basequantity > 0))
+    JOIN materials AS m
+        ON w.material_id = m.tid
+    AND m.isam = '1'
+    LEFT JOIN locations AS l
+        ON so.location_id = l.tid
+        AND l.tid <> '1000001'
+	JOIN hdr_delivery AS hd
+	    ON so.deliverytransaction_id = hd.transaction_id
+	 WHERE hd.shipmentdate::date BETWEEN (%s)::DATE AND %s::DATE
+    GROUP BY
+		hd.purchasenumber,
+        so.barcode,
+        m.nameen,
+        m.nameru,
+        w.basequantity,
+		l.locationname,
+        w.barcodeobject_id,
+		hd.shipmentdate
+)
+SELECT
+        purchasenumber AS "Номер заявки",
+		shipmentdate::date AS "Дата отгрузки",
+        barcode AS "Номер ОС",
+		locationname AS "Место",
+        nameen AS "Артикул",
+        nameru AS "Наименование",
+        cnt_km AS "Количество КМ",
+        basequantity AS "Количество штук"
+FROM base
+ORDER BY barcode, nameen;
+    """,
+
 
 
 
